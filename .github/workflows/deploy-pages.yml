@@ -1,4 +1,4 @@
-name: Deploy Little City to Pages
+name: Publish Little City browser build
 
 on:
   push:
@@ -6,43 +6,35 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: little-city-publish
   cancel-in-progress: true
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Fetch the browser build
         run: |
           mkdir -p site
           curl -fsSL "https://aka.doubaocdn.com/s/9TMhNxFEU0" -o site.zip
           unzip -q site.zip -d site
-          ls -la site | head
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Upload static site
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
+          test -f site/index.html
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    permissions:
-      pages: write
-      id-token: write
-    steps:
-      - name: Deploy to Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan gh-pages
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -a site/. .
+          rm -rf site site.zip
+          git add .
+          git commit -m "Deploy Little City browser build"
+          git push origin HEAD:gh-pages --force
